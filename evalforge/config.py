@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     app_env: Literal["development", "staging", "production", "test"] = "development"
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
+    log_level: str = "INFO"
+    log_format: Literal["json", "text"] = "json"
 
     # Database
     database_url: str = "postgresql+psycopg://evalforge:evalforge@localhost:5432/evalforge"

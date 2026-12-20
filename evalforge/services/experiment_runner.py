@@ -1,5 +1,6 @@
 """Experiment run creation, execution, idempotency, progress, and crash recovery."""
 
+import logging
 import random
 import uuid
 from collections.abc import Callable
@@ -25,9 +26,12 @@ from evalforge.config import Settings, get_settings
 from evalforge.models.dataset import DatasetItem
 from evalforge.models.experiment import Experiment
 from evalforge.models.run import Run, RunResult, RunResultStatus, RunStatus
+from evalforge.observability import metrics_registry
 from evalforge.services.concurrency import ConcurrencyLimiter, GatewayConcurrencyLimitError
 from evalforge.services.llm_client import LLMGatewayClient, LLMGatewayConfigError
 from evalforge.services.prompt_template import PromptTemplateError, render_prompt
+
+logger = logging.getLogger("evalforge.runner")
 
 _RETRYABLE_STATUS_CODES = {408, 409, 429}
 
@@ -437,6 +441,16 @@ def start_experiment_run(
         ) from exc
 
     db.refresh(run)
+    metrics_registry.inc_run_started()
+    logger.info(
+        "run.started",
+        extra={
+            "run_id": str(run.id),
+            "experiment_id": str(experiment.id),
+            "total_items": len(item_ids),
+            "model": resolved_model,
+        },
+    )
     return run, True
 
 
@@ -607,6 +621,7 @@ def process_run_result(
     )
     db.commit()
     if (claim.rowcount or 0) == 0:
+        metrics_registry.record_run_item(status="skipped")
         return ItemExecutionOutcome(status="skipped")
 
     result = db.get(RunResult, run_result_id)
@@ -678,12 +693,27 @@ def process_run_result(
             result.locked_at = None
             result.error = error_text
             db.commit()
+            metrics_registry.record_run_item(status="retry")
+            logger.warning(
+                "run.item_retry",
+                extra={"run_id": str(run.id), "run_result_id": str(result.id), "error": error_text},
+            )
             return ItemExecutionOutcome(status="retry", error=error_text, retryable=True)
 
         result.status = RunResultStatus.FAILED
         result.locked_at = None
         result.error = error_text
         db.commit()
+        metrics_registry.record_run_item(status="failed")
+        logger.error(
+            "run.item_failed",
+            extra={
+                "run_id": str(run.id),
+                "run_result_id": str(result.id),
+                "retryable": retryable,
+                "error": error_text,
+            },
+        )
         finalize_run_if_complete(db, run.id)
         return ItemExecutionOutcome(status="failed", error=error_text, retryable=retryable)
 
@@ -700,6 +730,21 @@ def process_run_result(
     result.cache_hit = response.cache_hit
     result.error = None
     db.commit()
+    metrics_registry.record_run_item(
+        status="completed",
+        cache_hit=response.cache_hit,
+        cost=result.cost,
+    )
+    logger.info(
+        "run.item_completed",
+        extra={
+            "run_id": str(run.id),
+            "run_result_id": str(result.id),
+            "latency_ms": round(response.latency_ms, 2),
+            "cache_hit": response.cache_hit,
+            "cost": str(result.cost) if result.cost is not None else None,
+        },
+    )
 
     finalize_run_if_complete(db, run.id)
     return ItemExecutionOutcome(status="completed")

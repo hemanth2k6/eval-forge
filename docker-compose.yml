@@ -44,8 +44,14 @@ services:
     environment:
       APP_NAME: ${APP_NAME:-EvalForge}
       APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RUN_MIGRATIONS: "false"
       DEBUG: ${DEBUG:-false}
       API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RUN_MIGRATIONS: "true"
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-evalforge}:${POSTGRES_PASSWORD:-evalforge}@db:5432/${POSTGRES_DB:-evalforge}
       DB_ECHO: ${DB_ECHO:-false}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
@@ -93,6 +99,9 @@ services:
     environment:
       APP_NAME: ${APP_NAME:-EvalForge}
       APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RUN_MIGRATIONS: "false"
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-evalforge}:${POSTGRES_PASSWORD:-evalforge}@db:5432/${POSTGRES_DB:-evalforge}
       DB_ECHO: ${DB_ECHO:-false}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
