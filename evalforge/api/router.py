@@ -2,9 +2,11 @@
 
 from fastapi import APIRouter
 
-from evalforge.api.v1 import dataset_items, datasets, projects
+from evalforge.api.v1 import dataset_items, datasets, experiments, projects, runs
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(projects.router)
 api_v1_router.include_router(datasets.router)
 api_v1_router.include_router(dataset_items.router)
+api_v1_router.include_router(experiments.router)
+api_v1_router.include_router(runs.router)

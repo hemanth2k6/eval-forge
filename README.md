@@ -1,28 +1,30 @@
 # EvalForge
 
-An LLM evaluation platform built with **Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, and Docker Compose**.
+An LLM evaluation platform built with **Python, FastAPI, PostgreSQL, Redis, Celery, SQLAlchemy, Alembic, and Docker Compose**.
 
 All LLM calls are routed through an external, OpenAI-compatible **LLM Gateway** (`LLM_GATEWAY_BASE_URL`) via a single client wrapper (`evalforge/services/llm_client.py`). No model-provider SDKs or provider-specific code live in this repository.
 
-## Phase 1 Scope
+## Implemented Scope
 
+### Phase 1
 - Project skeleton & environment-driven configuration (`evalforge/config.py`)
-- SQLAlchemy 2.0 ORM models (`evalforge/models/`) with native PostgreSQL `UUID`/`JSONB` (and SQLite fallback for local unit tests):
-  - `Project`
-  - `Dataset`
-  - `DatasetItem` (`input`, `expected_output`, `metadata`)
-  - `Experiment`
-  - `Run`
-  - `RunResult` (`output`, `scores`, `latency_ms`, `cost`, `cache_hit`)
-- Alembic migrations (`alembic/versions/0001_initial_schema.py`)
+- SQLAlchemy 2.0 ORM models (`evalforge/models/`) with native PostgreSQL `UUID`/`JSONB` (and SQLite fallback for local unit tests)
+- Alembic migrations (`alembic/versions/`)
 - Single OpenAI-compatible LLM Gateway wrapper (`evalforge/services/llm_client.py`)
-- REST CRUD APIs for projects, datasets, and dataset items
+- CRUD APIs for projects, datasets, and dataset items
 - Atomic CSV/JSONL dataset import (`POST /api/v1/datasets/{dataset_id}/import`)
 - Health & readiness endpoints (`/health`, `/health/ready`)
-- Docker Compose setup (`postgres:16-alpine` + `api`)
-- `pytest` test suite verifying models, migrations, CRUD APIs, import edge cases, and the LLM Gateway wrapper
 
-> Experiment/Run execution, evaluators, and dashboards are planned for Phase 2.
+### Phase 2
+- Experiments (`dataset + prompt_template + model + params`) with safe `{{variable}}` syntax validation and rendering (`evalforge/services/prompt_template.py`)
+- Celery + Redis experiment runner (`evalforge/celery_app.py`, `evalforge/tasks/experiment_tasks.py`, `evalforge/services/experiment_runner.py`) fanning out one task per dataset item
+- Bounded concurrency via an expiring Redis sorted-set lease semaphore (`evalforge/services/concurrency.py`)
+- Retries with exponential backoff + jitter for transient gateway/concurrency errors (non-retryable errors fail immediately)
+- Stores output, latency, token usage, token cost, and cache-hit flag from gateway response headers
+- Idempotent run creation (`idempotency_key` body or `Idempotency-Key` header) and idempotent per-item task claims
+- Crash-resumable runs (`POST /api/v1/runs/{run_id}/resume`) recovering stale `running` leases and unfinished/failed items without re-running completed ones
+- Run status, live progress, and result listing APIs
+- Docker Compose updated with `redis` and `worker` services
 
 ## Quickstart (Docker Compose)
 
@@ -32,7 +34,7 @@ All LLM calls are routed through an external, OpenAI-compatible **LLM Gateway** 
    cp .env.example .env
    ```
 
-2. Start PostgreSQL and the EvalForge API (migrations run automatically on container startup):
+2. Start PostgreSQL, Redis, the API server, and the Celery worker:
 
    ```bash
    docker compose up --build
@@ -47,11 +49,9 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 
-# Apply migrations to PostgreSQL configured in DATABASE_URL
 alembic upgrade head
-
-# Run the API server
 uvicorn evalforge.main:app --reload
+celery -A evalforge.celery_app:celery_app worker --loglevel=info --concurrency=8
 ```
 
 ## API Overview
@@ -60,38 +60,31 @@ uvicorn evalforge.main:app --reload
 | --- | --- | --- |
 | `GET` | `/health` | Process liveness check |
 | `GET` | `/health/ready` | Database readiness check |
-| `POST` | `/api/v1/projects` | Create project |
-| `GET` | `/api/v1/projects` | List projects (`limit`, `offset`) |
-| `GET` | `/api/v1/projects/{project_id}` | Get project |
-| `PATCH` | `/api/v1/projects/{project_id}` | Update project |
-| `DELETE` | `/api/v1/projects/{project_id}` | Delete project (cascades) |
-| `POST` | `/api/v1/datasets` | Create dataset |
-| `GET` | `/api/v1/datasets` | List datasets (`project_id`, `limit`, `offset`) |
-| `GET` | `/api/v1/datasets/{dataset_id}` | Get dataset with `item_count` |
-| `PATCH` | `/api/v1/datasets/{dataset_id}` | Update dataset |
-| `DELETE` | `/api/v1/datasets/{dataset_id}` | Delete dataset (cascades) |
-| `POST` | `/api/v1/datasets/{dataset_id}/items` | Create dataset item |
-| `GET` | `/api/v1/datasets/{dataset_id}/items` | List dataset items (`limit`, `offset`) |
-| `GET` | `/api/v1/datasets/{dataset_id}/items/{item_id}` | Get dataset item |
-| `PATCH` | `/api/v1/datasets/{dataset_id}/items/{item_id}` | Update dataset item |
-| `DELETE` | `/api/v1/datasets/{dataset_id}/items/{item_id}` | Delete dataset item |
-| `POST` | `/api/v1/datasets/{dataset_id}/import` | Bulk-import CSV or JSONL (`format=auto\|csv\|jsonl`) |
+| `POST/GET/PATCH/DELETE` | `/api/v1/projects[/{project_id}]` | Project CRUD |
+| `POST/GET/PATCH/DELETE` | `/api/v1/datasets[/{dataset_id}]` | Dataset CRUD |
+| `POST/GET/PATCH/DELETE` | `/api/v1/datasets/{dataset_id}/items[/{item_id}]` | Dataset item CRUD |
+| `POST` | `/api/v1/datasets/{dataset_id}/import` | Atomic CSV/JSONL import |
+| `POST/GET/PATCH/DELETE` | `/api/v1/experiments[/{experiment_id}]` | Experiment CRUD |
+| `POST` | `/api/v1/experiments/{experiment_id}/runs` | Start a run (supports `Idempotency-Key`) |
+| `GET` | `/api/v1/runs` | List runs (`experiment_id`, `status`) |
+| `GET` | `/api/v1/runs/{run_id}` | Get run details |
+| `GET` | `/api/v1/runs/{run_id}/progress` | Live progress & latency/cost/cache metrics |
+| `GET` | `/api/v1/runs/{run_id}/results` | List per-item run results (`status`) |
+| `POST` | `/api/v1/runs/{run_id}/resume` | Resume stalled/interrupted/failed run |
 
-### Import Format Notes
+## Run Finalization Semantics
 
-- **CSV**: Must include an `input` header column. `expected_output` is optional. `metadata` (if present) must be a JSON object string. Extra columns are stored under `metadata` without overriding explicit `metadata` keys.
-- **JSONL / NDJSON**: Each non-blank line must be a JSON object containing a non-null `input` field. `expected_output` and `metadata` (object) are optional. Extra top-level fields are stored under `metadata` without overriding explicit `metadata` keys.
-- Imports are **atomic**: any row validation error rolls back the entire file and returns HTTP `422` with per-row error details.
+- If all dataset items succeed (or dataset is empty), the run ends as `completed`.
+- If some items succeed and some fail, the run ends as `completed` with failure counts reported in `progress` / `summary` / `error_message`.
+- If `total_items > 0` and all items fail, the run ends as `failed`.
 
 ## Running Tests
-
-By default, tests run against isolated temporary SQLite databases migrated via Alembic:
 
 ```bash
 pytest
 ```
 
-To run the same suite against a live PostgreSQL instance:
+To run against PostgreSQL:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://evalforge:evalforge@localhost:5432/evalforge_test pytest

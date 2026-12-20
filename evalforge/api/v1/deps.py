@@ -7,9 +7,19 @@ from sqlalchemy.orm import Session
 
 from evalforge.config import Settings, get_settings
 from evalforge.db.session import get_db
+from evalforge.services.experiment_runner import TaskDispatcher
+from evalforge.tasks.experiment_tasks import execute_run_item_task
 
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
+
+
+def get_task_dispatcher() -> TaskDispatcher:
+    """Return the default Celery task dispatcher for experiment items."""
+    return lambda run_result_id: execute_run_item_task.delay(run_result_id)
+
+
+DispatcherDep = Annotated[TaskDispatcher, Depends(get_task_dispatcher)]
 
 
 def resolve_page_limit(limit: int | None, settings: Settings) -> int:

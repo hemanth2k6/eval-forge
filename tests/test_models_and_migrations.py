@@ -40,7 +40,32 @@ def test_migration_upgrade_downgrade_and_no_drift(tmp_path: Path) -> None:
         assert {"input", "expected_output", "metadata"}.issubset(dataset_item_cols)
 
         run_result_cols = {col["name"] for col in inspector.get_columns("run_results")}
-        assert {"output", "scores", "latency_ms", "cost", "cache_hit"}.issubset(run_result_cols)
+        assert {
+            "output",
+            "scores",
+            "latency_ms",
+            "cost",
+            "cache_hit",
+            "status",
+            "attempts",
+            "locked_at",
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+        }.issubset(run_result_cols)
+
+        exp_cols = {col["name"] for col in inspector.get_columns("experiments")}
+        assert {"prompt_template", "model", "params"}.issubset(exp_cols)
+
+        run_cols = {col["name"] for col in inspector.get_columns("runs")}
+        expected_run_cols = {
+            "idempotency_key",
+            "prompt_template",
+            "params",
+            "total_items",
+            "concurrency",
+        }
+        assert expected_run_cols.issubset(run_cols)
 
         with engine.connect() as conn:
             migration_ctx = MigrationContext.configure(

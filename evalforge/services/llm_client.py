@@ -15,9 +15,19 @@ from openai.types.chat import ChatCompletionMessageParam
 
 from evalforge.config import Settings, get_settings
 
-_CACHE_HIT_HEADERS = ("x-cache-hit", "x-llm-cache", "x-cache")
-_COST_HEADERS = ("x-cost", "x-llm-cost", "x-openai-cost")
+_CACHE_HIT_HEADERS = ("x-cache-hit", "x-llm-cache-hit", "x-llm-cache", "x-cache")
+_COST_HEADERS = ("x-cost", "x-token-cost", "x-usage-cost", "x-llm-cost", "x-openai-cost")
 _TRUTHY_CACHE_VALUES = {"1", "true", "yes", "hit"}
+_FORWARDED_PARAMS = (
+    "temperature",
+    "max_tokens",
+    "top_p",
+    "presence_penalty",
+    "frequency_penalty",
+    "seed",
+    "stop",
+    "response_format",
+)
 
 
 class LLMGatewayConfigError(ValueError):
@@ -138,6 +148,8 @@ class LLMGatewayClient:
         model: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        params: Mapping[str, Any] | None = None,
+        max_retries: int | None = None,
         extra_headers: Mapping[str, str] | None = None,
         extra_body: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
@@ -152,6 +164,10 @@ class LLMGatewayClient:
             "model": resolved_model,
             "messages": list(messages),
         }
+        if params:
+            for key in _FORWARDED_PARAMS:
+                if key in params and params[key] is not None:
+                    request_kwargs[key] = params[key]
         if temperature is not None:
             request_kwargs["temperature"] = temperature
         if max_tokens is not None:
@@ -161,8 +177,14 @@ class LLMGatewayClient:
         if extra_body is not None:
             request_kwargs["extra_body"] = dict(extra_body)
 
+        client = (
+            self._client.with_options(max_retries=max_retries)
+            if max_retries is not None
+            else self._client
+        )
+
         start = time.perf_counter()
-        raw_response = self._client.chat.completions.with_raw_response.create(**request_kwargs)
+        raw_response = client.chat.completions.with_raw_response.create(**request_kwargs)
         latency_ms = (time.perf_counter() - start) * 1000.0
 
         completion = raw_response.parse()

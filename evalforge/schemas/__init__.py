@@ -15,7 +15,16 @@ from evalforge.schemas.dataset import (
     DatasetRead,
     DatasetUpdate,
 )
+from evalforge.schemas.experiment import ExperimentCreate, ExperimentRead, ExperimentUpdate
 from evalforge.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
+from evalforge.schemas.run import (
+    RunCreate,
+    RunProgressRead,
+    RunRead,
+    RunResultRead,
+    RunResumeRequest,
+    RunResumeResponse,
+)
 
 __all__ = [
     "DatasetCreate",
@@ -26,10 +35,19 @@ __all__ = [
     "DatasetItemUpdate",
     "DatasetRead",
     "DatasetUpdate",
+    "ExperimentCreate",
+    "ExperimentRead",
+    "ExperimentUpdate",
     "HealthResponse",
     "PaginatedResponse",
     "ProjectCreate",
     "ProjectRead",
     "ProjectUpdate",
     "ReadinessResponse",
+    "RunCreate",
+    "RunProgressRead",
+    "RunRead",
+    "RunResultRead",
+    "RunResumeRequest",
+    "RunResumeResponse",
 ]

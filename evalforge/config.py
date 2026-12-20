@@ -35,6 +35,18 @@ class Settings(BaseSettings):
     llm_gateway_default_model: str = ""
     llm_gateway_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_gateway_max_retries: int = Field(default=2, ge=0)
+    llm_gateway_max_concurrency: int = Field(default=4, ge=1)
+    llm_gateway_max_task_retries: int = Field(default=3, ge=0)
+    llm_gateway_retry_backoff_seconds: float = Field(default=1.0, gt=0)
+    llm_gateway_retry_max_backoff_seconds: float = Field(default=30.0, gt=0)
+    llm_gateway_concurrency_wait_seconds: float = Field(default=5.0, ge=0)
+
+    # Celery / Redis
+    celery_broker_url: str = "redis://localhost:6379/0"
+    celery_result_backend: str = "redis://localhost:6379/1"
+    celery_task_always_eager: bool = False
+    celery_concurrency: int = Field(default=8, ge=1)
+    run_stale_seconds: int = Field(default=300, ge=1)
 
     # API limits
     max_import_bytes: int = Field(default=10 * 1024 * 1024, gt=0)

@@ -3,7 +3,7 @@
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from evalforge.db.base import Base, JSONType, TimestampMixin, UUIDPrimaryKeyMixin
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class Experiment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Named evaluation setup linking a project, dataset, and configuration."""
+    """Named evaluation setup: dataset + prompt template + model + params."""
 
     __tablename__ = "experiments"
     __table_args__ = (
@@ -36,6 +36,24 @@ class Experiment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    prompt_template: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        default="",
+        server_default="",
+    )
+    model: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+        default="",
+        server_default="",
+    )
+    params: Mapped[dict[str, Any]] = mapped_column(
+        JSONType,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'"),
+    )
     config: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
 
     project: Mapped["Project"] = relationship(back_populates="experiments")
