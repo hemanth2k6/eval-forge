@@ -1,0 +1,35 @@
+name: Prompt Evaluation
+
+on:
+  pull_request:
+    paths:
+      - "prompts/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  evaluate-prompts:
+    runs-on: ubuntu-latest
+    if: vars.EVALFORGE_API_URL != '' && vars.EVALFORGE_EXPERIMENT_ID != '' && vars.EVALFORGE_BASELINE_RUN_ID != ''
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run EvalForge PR evaluation
+        uses: ./.github/actions/evalforge-pr-eval
+        with:
+          api_url: ${{ vars.EVALFORGE_API_URL }}
+          experiment_id: ${{ vars.EVALFORGE_EXPERIMENT_ID }}
+          baseline_run_id: ${{ vars.EVALFORGE_BASELINE_RUN_ID }}
+          prompt_file: "prompts/support_bot.txt"
+          metrics_json: '[{"name":"exact_match"},{"name":"rouge_l"},{"name":"contains"}]'
+          method: "bootstrap"
+          alpha: "0.05"
+          github_token: ${{ secrets.GITHUB_TOKEN }}

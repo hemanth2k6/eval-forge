@@ -1,0 +1,96 @@
+name: "EvalForge PR Evaluation"
+description: "Run an EvalForge experiment on pull requests touching prompt files, post a comparison comment, and fail on regression."
+
+inputs:
+  api_url:
+    description: "Base URL of the EvalForge API (e.g. https://evalforge.example.com)"
+    required: true
+  experiment_id:
+    description: "Experiment UUID to execute for the candidate run"
+    required: true
+  baseline_run_id:
+    description: "Baseline run UUID to compare the candidate run against"
+    required: true
+  prompt_file:
+    description: "Optional path to a prompt file whose contents override the run prompt_template"
+    required: false
+    default: ""
+  model:
+    description: "Optional model name override for the candidate run"
+    required: false
+    default: ""
+  metrics_json:
+    description: "Optional JSON array of metric specs passed to POST /api/v1/runs/{id}/evaluate"
+    required: false
+    default: ""
+  method:
+    description: "Statistical significance method: bootstrap or wilcoxon"
+    required: false
+    default: "bootstrap"
+  alpha:
+    description: "Significance level alpha"
+    required: false
+    default: "0.05"
+  min_item_drop:
+    description: "Minimum per-item score drop to list under regressed items"
+    required: false
+    default: "0.0"
+  thresholds_file:
+    description: "Optional path to a JSON ProjectThresholds override file"
+    required: false
+    default: ""
+  poll_interval_seconds:
+    description: "Polling interval while waiting for candidate run completion"
+    required: false
+    default: "5"
+  timeout_seconds:
+    description: "Maximum seconds to wait for candidate run completion"
+    required: false
+    default: "600"
+  post_comment:
+    description: "Post or update a PR comment with the comparison table ('true' or 'false')"
+    required: false
+    default: "true"
+  comment_marker:
+    description: "HTML marker used to update an existing PR comment instead of duplicating"
+    required: false
+    default: "<!-- evalforge-pr-eval -->"
+  github_token:
+    description: "GitHub token with pull-requests:write permission"
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  candidate_run_id:
+    description: "Created or replayed candidate run UUID"
+    value: ${{ steps.eval.outputs.candidate_run_id }}
+  passed:
+    description: "Whether the comparison passed regression thresholds ('true' or 'false')"
+    value: ${{ steps.eval.outputs.passed }}
+  report_path:
+    description: "Path to the generated Markdown comparison report"
+    value: ${{ steps.eval.outputs.report_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run EvalForge comparison
+      id: eval
+      shell: bash
+      env:
+        EVALFORGE_API_URL: ${{ inputs.api_url }}
+        EVALFORGE_EXPERIMENT_ID: ${{ inputs.experiment_id }}
+        EVALFORGE_BASELINE_RUN_ID: ${{ inputs.baseline_run_id }}
+        EVALFORGE_PROMPT_FILE: ${{ inputs.prompt_file }}
+        EVALFORGE_MODEL: ${{ inputs.model }}
+        EVALFORGE_METRICS_JSON: ${{ inputs.metrics_json }}
+        EVALFORGE_METHOD: ${{ inputs.method }}
+        EVALFORGE_ALPHA: ${{ inputs.alpha }}
+        EVALFORGE_MIN_ITEM_DROP: ${{ inputs.min_item_drop }}
+        EVALFORGE_THRESHOLDS_FILE: ${{ inputs.thresholds_file }}
+        EVALFORGE_POLL_INTERVAL: ${{ inputs.poll_interval_seconds }}
+        EVALFORGE_TIMEOUT: ${{ inputs.timeout_seconds }}
+        EVALFORGE_POST_COMMENT: ${{ inputs.post_comment }}
+        EVALFORGE_COMMENT_MARKER: ${{ inputs.comment_marker }}
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+      run: python3 "${{ github.action_path }}/run_eval.py"

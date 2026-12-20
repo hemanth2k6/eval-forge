@@ -8,12 +8,14 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from evalforge.models.run import RunResultStatus, RunStatus
+from evalforge.services.prompt_template import PromptTemplateError, validate_template
 
 
 class RunCreate(BaseModel):
     """Payload to start a new experiment run."""
 
     model: str | None = Field(default=None, min_length=1, max_length=255)
+    prompt_template: str | None = Field(default=None, min_length=1)
     params: dict[str, Any] | None = None
     concurrency: int | None = Field(default=None, ge=1)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=255)
@@ -25,6 +27,11 @@ class RunCreate(BaseModel):
             if not stripped:
                 raise ValueError("model must not be blank")
             self.model = stripped
+        if self.prompt_template is not None:
+            try:
+                validate_template(self.prompt_template)
+            except PromptTemplateError as exc:
+                raise ValueError(str(exc)) from exc
         if self.idempotency_key is not None:
             stripped = self.idempotency_key.strip()
             if not stripped:

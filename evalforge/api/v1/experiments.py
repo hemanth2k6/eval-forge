@@ -175,6 +175,7 @@ def trigger_experiment_run(
             experiment_id,
             dispatcher=dispatcher,
             model_override=body.model,
+            prompt_template_override=body.prompt_template,
             params_override=body.params,
             concurrency_override=body.concurrency,
             idempotency_key=effective_key,

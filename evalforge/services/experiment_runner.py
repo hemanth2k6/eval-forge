@@ -294,6 +294,7 @@ def start_experiment_run(
     *,
     dispatcher: TaskDispatcher,
     model_override: str | None = None,
+    prompt_template_override: str | None = None,
     params_override: dict[str, Any] | None = None,
     concurrency_override: int | None = None,
     idempotency_key: str | None = None,
@@ -347,6 +348,12 @@ def start_experiment_run(
         ).all()
     )
 
+    resolved_prompt_template = (
+        prompt_template_override
+        if prompt_template_override is not None
+        else experiment.prompt_template
+    )
+
     now = _utcnow()
     is_empty = len(item_ids) == 0
     run = Run(
@@ -354,7 +361,7 @@ def start_experiment_run(
         idempotency_key=normalized_key,
         status=RunStatus.COMPLETED if is_empty else RunStatus.PENDING,
         model=resolved_model,
-        prompt_template=experiment.prompt_template,
+        prompt_template=resolved_prompt_template,
         params=merged_params,
         concurrency=resolved_concurrency,
         total_items=len(item_ids),

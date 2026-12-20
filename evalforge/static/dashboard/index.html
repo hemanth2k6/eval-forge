@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EvalForge Dashboard</title>
+  <link rel="stylesheet" href="/dashboard/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <a href="#experiments" class="brand" id="home-link">EvalForge</a>
+        <nav class="breadcrumbs" id="breadcrumbs" aria-label="Breadcrumb"></nav>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="refresh-btn" type="button">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="error-banner" class="error-banner hidden" role="alert"></div>
+    <section id="view-root" class="view-root" aria-live="polite"></section>
+  </main>
+
+  <script src="/dashboard/static/app.js"></script>
+</body>
+</html>

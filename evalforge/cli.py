@@ -12,6 +12,7 @@ import httpx
 
 from evalforge.db.session import get_session_factory
 from evalforge.schemas.comparison import CompareResponse, ProjectThresholds
+from evalforge.seed import seed_demo_data
 from evalforge.services.experiment_runner import RunNotFoundError
 from evalforge.services.run_comparison import compare_run_metrics
 
@@ -228,7 +229,25 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emit JSON output instead of a human-readable table.",
     )
+    subparsers.add_parser(
+        "seed",
+        help="Seed the database with the idempotent support-bot demo dataset and runs.",
+    )
     return parser
+
+
+def _run_seed() -> int:
+    session = get_session_factory()()
+    try:
+        result = seed_demo_data(session)
+    finally:
+        session.close()
+    print(
+        f"Seeded demo project={result.project_id}, dataset={result.dataset_id}, "
+        f"experiment={result.experiment_id} (created_items={result.created_items}, "
+        f"created_runs={result.created_runs})"
+    )
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -236,6 +255,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "compare":
         return _run_compare(args)
+    if args.command == "seed":
+        return _run_seed()
     return 2
 
 

@@ -41,6 +41,11 @@ All LLM calls are routed through an external, OpenAI-compatible **LLM Gateway** 
 - Configurable per-project pass/fail thresholds (`projects.thresholds`, migration `0003_project_thresholds`)
 - `GET/POST /api/v1/compare` API and `evalforge compare <baseline> <candidate>` CLI (exits non-zero on regression)
 
+### Phase 5
+- Reusable composite GitHub Action (`.github/actions/evalforge-pr-eval/`) and PR workflow (`.github/workflows/eval-on-pr.yml`) triggered on `prompts/**` changes, overriding the run prompt template, upserting a Markdown comparison table comment on the PR, and failing the check on regression
+- Self-contained web dashboard served at `/dashboard` (`evalforge/static/dashboard/`) with experiments list, SVG score trend chart over time, cost and p50/p95 latency charts, and run detail with expandable per-item drill-down
+- Idempotent support-bot Q&A demo seed (`evalforge/seed.py`, `evalforge seed`) with 12 items and 4 historical runs
+
 ## Quickstart (Docker Compose)
 
 1. Copy the example environment file and configure your existing LLM Gateway URL:
@@ -92,6 +97,18 @@ celery -A evalforge.celery_app:celery_app worker --loglevel=info --concurrency=8
 | `POST` | `/api/v1/metrics/reliability` | Measure agreement across repeated judge calls |
 | `GET/PUT` | `/api/v1/projects/{project_id}/thresholds` | Get/update project regression thresholds |
 | `GET/POST` | `/api/v1/compare` | Compare baseline vs candidate runs |
+| `GET` | `/dashboard` | Web dashboard UI |
+| `GET` | `/api/v1/dashboard/experiments` | Dashboard experiments overview |
+| `GET` | `/api/v1/dashboard/experiments/{experiment_id}/trends` | Score/cost/latency trend series |
+| `GET` | `/api/v1/dashboard/runs/{run_id}` | Run detail with per-item drill-down |
+
+## Demo Seed & Dashboard
+
+```bash
+evalforge seed
+uvicorn evalforge.main:app --reload
+# Open http://localhost:8000/dashboard
+```
 
 ## CLI
 
