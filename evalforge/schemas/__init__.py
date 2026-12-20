@@ -16,6 +16,17 @@ from evalforge.schemas.dataset import (
     DatasetUpdate,
 )
 from evalforge.schemas.experiment import ExperimentCreate, ExperimentRead, ExperimentUpdate
+from evalforge.schemas.metric import (
+    JudgeReliabilityRequest,
+    JudgeReliabilityResponse,
+    MetricAggregateRead,
+    MetricInfoRead,
+    MetricSpecInput,
+    RunCompareRequest,
+    RunComparisonResponse,
+    RunEvaluateRequest,
+    RunEvaluationResponse,
+)
 from evalforge.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
 from evalforge.schemas.run import (
     RunCreate,
@@ -39,12 +50,21 @@ __all__ = [
     "ExperimentRead",
     "ExperimentUpdate",
     "HealthResponse",
+    "JudgeReliabilityRequest",
+    "JudgeReliabilityResponse",
+    "MetricAggregateRead",
+    "MetricInfoRead",
+    "MetricSpecInput",
     "PaginatedResponse",
     "ProjectCreate",
     "ProjectRead",
     "ProjectUpdate",
     "ReadinessResponse",
+    "RunCompareRequest",
+    "RunComparisonResponse",
     "RunCreate",
+    "RunEvaluateRequest",
+    "RunEvaluationResponse",
     "RunProgressRead",
     "RunRead",
     "RunResultRead",

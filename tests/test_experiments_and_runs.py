@@ -197,21 +197,21 @@ def test_run_fanout_mocked_gateway_progress_and_idempotency(
 
     # Execute tasks against mocked LLM Gateway returning cache-hit & token-cost headers.
     sent_payloads: list[dict[str, Any]] = []
-    responses = [
-        ("4", {"x-cache-hit": "true", "x-token-cost": "0.000150"}),
-        ("Paris", {"x-cache-hit": "false", "x-cost": "0.000250"}),
-    ]
+    answer_by_prompt = {
+        "Q: 2+2?": ("4", {"x-cache-hit": "true", "x-token-cost": "0.000150"}),
+        "Q: Capital of France?": ("Paris", {"x-cache-hit": "false", "x-cost": "0.000250"}),
+    }
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert str(request.url) == "http://gateway.local/v1/chat/completions"
         payload = json.loads(request.content)
         sent_payloads.append(payload)
-        idx = len(sent_payloads) - 1
-        answer, hdrs = responses[idx]
+        user_content = payload["messages"][-1]["content"]
+        answer, hdrs = answer_by_prompt[user_content]
         return httpx.Response(
             200,
             json={
-                "id": f"cmpl-{idx}",
+                "id": f"cmpl-{len(sent_payloads) - 1}",
                 "object": "chat.completion",
                 "created": 1700000000,
                 "model": payload["model"],
@@ -244,10 +244,13 @@ def test_run_fanout_mocked_gateway_progress_and_idempotency(
         http_client.close()
 
     assert len(sent_payloads) == 2
-    assert sent_payloads[0]["messages"] == [
-        {"role": "system", "content": "Short answers."},
-        {"role": "user", "content": "Q: 2+2?"},
-    ]
+    assert {p["messages"][-1]["content"] for p in sent_payloads} == {
+        "Q: 2+2?",
+        "Q: Capital of France?",
+    }
+    assert all(
+        p["messages"][0] == {"role": "system", "content": "Short answers."} for p in sent_payloads
+    )
     assert sent_payloads[0]["temperature"] == 0.0
     assert sent_payloads[0]["max_tokens"] == 32
 

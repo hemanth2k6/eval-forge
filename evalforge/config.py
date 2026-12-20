@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     llm_gateway_base_url: str = ""
     llm_gateway_api_key: str = ""
     llm_gateway_default_model: str = ""
+    llm_gateway_judge_model: str = ""
+    llm_gateway_embedding_model: str = ""
     llm_gateway_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_gateway_max_retries: int = Field(default=2, ge=0)
     llm_gateway_max_concurrency: int = Field(default=4, ge=1)

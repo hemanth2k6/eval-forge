@@ -26,6 +26,15 @@ All LLM calls are routed through an external, OpenAI-compatible **LLM Gateway** 
 - Run status, live progress, and result listing APIs
 - Docker Compose updated with `redis` and `worker` services
 
+### Phase 3
+- Pluggable metric interface and registry (`evalforge/metrics/base.py`, `evalforge/metrics/registry.py`)
+- Deterministic metrics: `exact_match`, `regex`, `json_schema`, `contains`, `not_contains`, `rouge_l`, `bleu_lite`, and gateway-backed `embedding_similarity`
+- LLM-as-judge metrics routed through the gateway (`evalforge/metrics/judges.py`), enforcing `judge_model != tested_model`:
+  - `llm_rubric_judge`: structured JSON verdict with normalized score and reason
+  - `llm_pairwise_judge`: A-vs-B comparison with position-swap to detect/mitigate position bias
+- Judge reliability check (`evalforge/metrics/reliability.py`) measuring agreement across repeated judge runs
+- Per-item scores and reasons persisted in `run_results.scores` with aggregate summaries in `runs.summary["metrics"]`
+
 ## Quickstart (Docker Compose)
 
 1. Copy the example environment file and configure your existing LLM Gateway URL:
@@ -71,6 +80,10 @@ celery -A evalforge.celery_app:celery_app worker --loglevel=info --concurrency=8
 | `GET` | `/api/v1/runs/{run_id}/progress` | Live progress & latency/cost/cache metrics |
 | `GET` | `/api/v1/runs/{run_id}/results` | List per-item run results (`status`) |
 | `POST` | `/api/v1/runs/{run_id}/resume` | Resume stalled/interrupted/failed run |
+| `GET` | `/api/v1/metrics` | List registered metrics (`kind`) |
+| `POST` | `/api/v1/runs/{run_id}/evaluate` | Score a run and store per-item scores & reasons |
+| `POST` | `/api/v1/runs/compare` | Pairwise A-vs-B comparison with position-swap |
+| `POST` | `/api/v1/metrics/reliability` | Measure agreement across repeated judge calls |
 
 ## Run Finalization Semantics
 

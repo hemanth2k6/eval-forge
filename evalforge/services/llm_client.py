@@ -49,6 +49,19 @@ class LLMResponse:
     raw_metadata: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class EmbeddingResponse:
+    """Normalized embeddings response returned from the LLM Gateway."""
+
+    embeddings: list[list[float]]
+    model: str
+    latency_ms: float
+    prompt_tokens: int | None = None
+    total_tokens: int | None = None
+    cost: Decimal | None = None
+    cache_hit: bool = False
+
+
 def _parse_cache_hit(headers: Mapping[str, str], completion: Any) -> bool:
     lower_headers = {k.lower(): v.strip().lower() for k, v in headers.items()}
     for name in _CACHE_HIT_HEADERS:
@@ -126,6 +139,7 @@ class LLMGatewayClient:
         self.default_model = (
             settings.llm_gateway_default_model if default_model is None else default_model
         ).strip()
+        self.default_embedding_model = settings.llm_gateway_embedding_model.strip()
         resolved_api_key = settings.llm_gateway_api_key if api_key is None else api_key
         resolved_timeout = (
             settings.llm_gateway_timeout_seconds if timeout_seconds is None else timeout_seconds
@@ -205,6 +219,47 @@ class LLMGatewayClient:
             cost=_parse_cost(headers, completion),
             cache_hit=_parse_cache_hit(headers, completion),
             raw_metadata={"response_id": getattr(completion, "id", None)},
+        )
+
+    def create_embedding(
+        self,
+        inputs: Sequence[str],
+        *,
+        model: str | None = None,
+        max_retries: int | None = None,
+    ) -> EmbeddingResponse:
+        """Compute text embeddings through the configured LLM Gateway."""
+        resolved_model = (model or self.default_embedding_model).strip()
+        if not resolved_model:
+            raise LLMGatewayConfigError(
+                "An embedding model must be provided or configured via LLM_GATEWAY_EMBEDDING_MODEL."
+            )
+
+        client = (
+            self._client.with_options(max_retries=max_retries)
+            if max_retries is not None
+            else self._client
+        )
+
+        start = time.perf_counter()
+        raw_response = client.embeddings.with_raw_response.create(
+            model=resolved_model,
+            input=list(inputs),
+        )
+        latency_ms = (time.perf_counter() - start) * 1000.0
+
+        parsed = raw_response.parse()
+        headers = raw_response.headers
+        ordered = sorted(parsed.data, key=lambda item: item.index)
+        usage = parsed.usage
+        return EmbeddingResponse(
+            embeddings=[list(item.embedding) for item in ordered],
+            model=parsed.model or resolved_model,
+            latency_ms=latency_ms,
+            prompt_tokens=usage.prompt_tokens if usage is not None else None,
+            total_tokens=usage.total_tokens if usage is not None else None,
+            cost=_parse_cost(headers, parsed),
+            cache_hit=_parse_cache_hit(headers, parsed),
         )
 
 
