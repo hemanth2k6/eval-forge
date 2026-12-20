@@ -31,6 +31,9 @@ dev = [
     "ruff>=0.8.0,<1.0.0",
 ]
 
+[project.scripts]
+evalforge = "evalforge.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["evalforge"]
 

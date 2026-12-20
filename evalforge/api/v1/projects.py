@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from evalforge.api.v1.deps import AppSettings, DbSession, resolve_page_limit
 from evalforge.models.project import Project
 from evalforge.schemas.common import PaginatedResponse
+from evalforge.schemas.comparison import ProjectThresholds
 from evalforge.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -29,7 +30,11 @@ def _get_project_or_404(db: Session, project_id: uuid.UUID) -> Project:
 @router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
 def create_project(payload: ProjectCreate, db: DbSession) -> Project:
     """Create a new project."""
-    project = Project(name=payload.name, description=payload.description)
+    project = Project(
+        name=payload.name,
+        description=payload.description,
+        thresholds=payload.thresholds.model_dump(mode="json"),
+    )
     db.add(project)
     try:
         db.commit()
@@ -83,7 +88,10 @@ def update_project(
     project = _get_project_or_404(db, project_id)
     updates = payload.model_dump(exclude_unset=True)
     for field, value in updates.items():
-        setattr(project, field, value)
+        if field == "thresholds" and payload.thresholds is not None:
+            project.thresholds = payload.thresholds.model_dump(mode="json")
+        else:
+            setattr(project, field, value)
 
     try:
         db.commit()
@@ -104,3 +112,24 @@ def delete_project(project_id: uuid.UUID, db: DbSession) -> Response:
     db.delete(project)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{project_id}/thresholds", response_model=ProjectThresholds)
+def get_project_thresholds(project_id: uuid.UUID, db: DbSession) -> ProjectThresholds:
+    """Fetch configurable pass/fail regression thresholds for a project."""
+    project = _get_project_or_404(db, project_id)
+    return ProjectThresholds.model_validate(project.thresholds or {})
+
+
+@router.put("/{project_id}/thresholds", response_model=ProjectThresholds)
+def update_project_thresholds(
+    project_id: uuid.UUID,
+    payload: ProjectThresholds,
+    db: DbSession,
+) -> ProjectThresholds:
+    """Replace configurable pass/fail regression thresholds for a project."""
+    project = _get_project_or_404(db, project_id)
+    project.thresholds = payload.model_dump(mode="json")
+    db.commit()
+    db.refresh(project)
+    return ProjectThresholds.model_validate(project.thresholds or {})

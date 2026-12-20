@@ -7,6 +7,16 @@ from evalforge.schemas.common import (
     PaginatedResponse,
     ReadinessResponse,
 )
+from evalforge.schemas.comparison import (
+    CompareRequest,
+    CompareResponse,
+    CostComparisonRead,
+    LatencyComparisonRead,
+    MetricComparisonRead,
+    MetricThreshold,
+    ProjectThresholds,
+    RegressedItemRead,
+)
 from evalforge.schemas.dataset import (
     DatasetCreate,
     DatasetItemCreate,
@@ -38,6 +48,9 @@ from evalforge.schemas.run import (
 )
 
 __all__ = [
+    "CompareRequest",
+    "CompareResponse",
+    "CostComparisonRead",
     "DatasetCreate",
     "DatasetImportFormat",
     "DatasetImportResponse",
@@ -52,14 +65,19 @@ __all__ = [
     "HealthResponse",
     "JudgeReliabilityRequest",
     "JudgeReliabilityResponse",
+    "LatencyComparisonRead",
     "MetricAggregateRead",
+    "MetricComparisonRead",
     "MetricInfoRead",
     "MetricSpecInput",
+    "MetricThreshold",
     "PaginatedResponse",
     "ProjectCreate",
     "ProjectRead",
+    "ProjectThresholds",
     "ProjectUpdate",
     "ReadinessResponse",
+    "RegressedItemRead",
     "RunCompareRequest",
     "RunComparisonResponse",
     "RunCreate",

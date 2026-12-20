@@ -67,6 +67,9 @@ def test_migration_upgrade_downgrade_and_no_drift(tmp_path: Path) -> None:
         }
         assert expected_run_cols.issubset(run_cols)
 
+        project_cols = {col["name"] for col in inspector.get_columns("projects")}
+        assert "thresholds" in project_cols
+
         with engine.connect() as conn:
             migration_ctx = MigrationContext.configure(
                 conn,

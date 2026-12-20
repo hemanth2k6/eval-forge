@@ -35,6 +35,12 @@ All LLM calls are routed through an external, OpenAI-compatible **LLM Gateway** 
 - Judge reliability check (`evalforge/metrics/reliability.py`) measuring agreement across repeated judge runs
 - Per-item scores and reasons persisted in `run_results.scores` with aggregate summaries in `runs.summary["metrics"]`
 
+### Phase 4
+- Baseline-vs-candidate run comparison (`evalforge/services/run_comparison.py`) reporting per-metric means, deltas, p50/p95 latency, total cost, cache-hit rates, and regressed items
+- Paired statistical significance testing (`evalforge/services/stats.py`): paired bootstrap (with CI) and Wilcoxon signed-rank test (exact for small samples, tie-corrected normal approx for larger samples)
+- Configurable per-project pass/fail thresholds (`projects.thresholds`, migration `0003_project_thresholds`)
+- `GET/POST /api/v1/compare` API and `evalforge compare <baseline> <candidate>` CLI (exits non-zero on regression)
+
 ## Quickstart (Docker Compose)
 
 1. Copy the example environment file and configure your existing LLM Gateway URL:
@@ -84,6 +90,23 @@ celery -A evalforge.celery_app:celery_app worker --loglevel=info --concurrency=8
 | `POST` | `/api/v1/runs/{run_id}/evaluate` | Score a run and store per-item scores & reasons |
 | `POST` | `/api/v1/runs/compare` | Pairwise A-vs-B comparison with position-swap |
 | `POST` | `/api/v1/metrics/reliability` | Measure agreement across repeated judge calls |
+| `GET/PUT` | `/api/v1/projects/{project_id}/thresholds` | Get/update project regression thresholds |
+| `GET/POST` | `/api/v1/compare` | Compare baseline vs candidate runs |
+
+## CLI
+
+```bash
+# Compare via direct DB connection (uses DATABASE_URL)
+evalforge compare <baseline_run_id> <candidate_run_id>
+
+# Compare via API with Wilcoxon test and JSON output
+evalforge compare <baseline_run_id> <candidate_run_id> \
+  --api-url http://localhost:8000 \
+  --method wilcoxon \
+  --json
+```
+
+Exit codes: `0` pass, `1` regression/threshold failure, `2` error.
 
 ## Run Finalization Semantics
 
